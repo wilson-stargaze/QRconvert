@@ -8,16 +8,16 @@
   <style>
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #0f172a; /* slate-900 */
-      color: #e5e7eb;      /* gray-200 */
+      background: #020617; /* slate-950 */
+      color: #e5e7eb;
       max-width: 420px;
       margin: 3rem auto;
       padding: 1.5rem;
     }
 
     h1 {
-      margin-bottom: 1rem;
       font-size: 1.5rem;
+      margin-bottom: 1rem;
     }
 
     input {
@@ -26,42 +26,68 @@
       font-size: 1rem;
       border-radius: 6px;
       border: none;
+      margin-bottom: 0.5rem;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: #94a3b8;
       margin-bottom: 1rem;
     }
 
+    .error {
+      color: #f87171;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
     button {
-      width: 100%;
-      padding: 0.7rem;
-      font-size: 1rem;
+      padding: 0.6rem;
+      font-size: 0.95rem;
       border-radius: 6px;
       border: none;
       cursor: pointer;
-      background: #22c55e; /* green-500 */
-      color: #022c22;
       font-weight: 600;
     }
 
-    button:hover {
+    .primary {
+      width: 100%;
+      background: #22c55e;
+      color: #022c22;
+      margin-bottom: 1.5rem;
+    }
+
+    .primary:hover {
       background: #16a34a;
     }
 
     #qrcode {
-      margin-top: 2rem;
       display: flex;
       justify-content: center;
+      margin-bottom: 1rem;
     }
 
-    #downloadBtn {
-      margin-top: 1rem;
-      background: #38bdf8; /* sky-400 */
-      color: #082f49;
+    .sizes {
       display: none;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .sizes button {
+      flex: 1;
+      background: #1e293b;
+      color: #e5e7eb;
+    }
+
+    .sizes button:hover {
+      background: #334155;
     }
 
     footer {
-      margin-top: 3rem;
-      font-size: 0.8rem;
-      color: #94a3b8;
+      margin-top: 2.5rem;
+      font-size: 0.75rem;
+      color: #64748b;
       text-align: center;
     }
   </style>
@@ -75,35 +101,65 @@
     type="text"
     placeholder="Paste a link here…"
   />
+  <div class="hint">Auto-generates on paste</div>
+  <div id="error" class="error">That doesn’t look like a valid URL.</div>
 
-  <button onclick="generateQR()">Generate QR</button>
+  <button class="primary" onclick="generateQR()">Generate QR</button>
 
   <div id="qrcode"></div>
 
-  <button id="downloadBtn" onclick="downloadQR()">Download JPG</button>
+  <div class="sizes" id="sizeButtons">
+    <button onclick="downloadQR(256)">256px JPG</button>
+    <button onclick="downloadQR(512)">512px JPG</button>
+    <button onclick="downloadQR(1024)">1024px JPG</button>
+  </div>
 
   <footer>
-    Simple. Fast. No tracking.
+    Simple · Local · No tracking
   </footer>
 
-  <!-- QR Code library -->
+  <!-- QR library -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs/qrcode.min.js"></script>
 
   <script>
-    let qr;
+    let currentURL = "";
+
+    const input = document.getElementById("urlInput");
+    const errorEl = document.getElementById("error");
+    const qrContainer = document.getElementById("qrcode");
+    const sizeButtons = document.getElementById("sizeButtons");
+
+    input.addEventListener("paste", () => {
+      setTimeout(generateQR, 50);
+    });
+
+    function isValidURL(value) {
+      try {
+        new URL(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }
 
     function generateQR() {
-      const url = document.getElementById("urlInput").value.trim();
-      const container = document.getElementById("qrcode");
-      const downloadBtn = document.getElementById("downloadBtn");
+      const value = input.value.trim();
 
-      if (!url) return;
+      errorEl.style.display = "none";
+      qrContainer.innerHTML = "";
+      sizeButtons.style.display = "none";
 
-      container.innerHTML = "";
-      downloadBtn.style.display = "none";
+      if (!value) return;
 
-      qr = new QRCode(container, {
-        text: url,
+      if (!isValidURL(value)) {
+        errorEl.style.display = "block";
+        return;
+      }
+
+      currentURL = value;
+
+      new QRCode(qrContainer, {
+        text: currentURL,
         width: 256,
         height: 256,
         colorDark: "#000000",
@@ -111,18 +167,26 @@
         correctLevel: QRCode.CorrectLevel.H
       });
 
-      // Small delay to ensure canvas is rendered
-      setTimeout(() => {
-        downloadBtn.style.display = "block";
-      }, 100);
+      sizeButtons.style.display = "flex";
     }
 
-    function downloadQR() {
-      const canvas = document.querySelector("#qrcode canvas");
-      if (!canvas) return;
+    function downloadQR(size) {
+      // Create an offscreen canvas at desired resolution
+      const tempDiv = document.createElement("div");
+
+      new QRCode(tempDiv, {
+        text: currentURL,
+        width: size,
+        height: size,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      const canvas = tempDiv.querySelector("canvas");
 
       const link = document.createElement("a");
-      link.download = "qr-code.jpg";
+      link.download = `qr-${size}px.jpg`;
       link.href = canvas.toDataURL("image/jpeg", 0.95);
       link.click();
     }
